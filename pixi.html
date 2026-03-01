@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SlotAny Casino (PixiJS)</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0d2818; font-family: Arial, sans-serif; min-height: 100vh; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+    #game-container { position: relative; max-width: 1000px; width: 100%; }
+    #game-canvas { display: block; width: 100%; border-radius: 12px; }
+    #loading { position: fixed; inset: 0; background: rgba(0,0,0,0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #8bc34a; font-size: 24px; z-index: 100; }
+    #loading.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="loading">Loading assets...<br><span id="loadStatus">0%</span></div>
+  <div id="game-container" style="visibility:hidden">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <script type="module">
+    import { SlotGame } from './src/SlotGame.js';
+
+    const game = new SlotGame();
+    game.init();
+  </script>
+</body>
+</html>

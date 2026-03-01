@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SlotAny Casino</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0d2818; font-family: Arial, sans-serif; min-height: 100vh; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+    #game { position: relative; max-width: 1000px; }
+    #canvas { display: block; width: 100%; border-radius: 12px; }
+    #ui {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px 28px;
+      padding: 20px 28px; margin-top: 16px;
+      background: linear-gradient(180deg, rgba(15,45,25,0.95) 0%, rgba(8,28,18,0.98) 100%);
+      border: 2px solid rgba(201,162,39,0.5);
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08), 0 0 24px rgba(201,162,39,0.15);
+      position: relative; overflow: hidden;
+    }
+    #ui::before {
+      content: ''; position: absolute; inset: 0; border-radius: 14px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, transparent 50%);
+      pointer-events: none;
+    }
+    .ui-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 18px; background: rgba(0,0,0,0.35); border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+    }
+    .ui-icon { height: 36px; width: auto; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5)); }
+    .ui-value { color: #fff; font-size: 20px; font-weight: bold; text-shadow: 0 1px 3px rgba(0,0,0,0.8); letter-spacing: 0.5px; }
+    #balanceVal { color: #5dd3ff; }
+    #betVal { color: #ffdf5f; }
+    #winVal { color: #7dd99b; font-size: 22px; }
+    #ui button {
+      padding: 0; border: none; border-radius: 10px; cursor: pointer; background: transparent;
+      transition: transform 0.15s ease, filter 0.15s ease;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+    #ui button img { display: block; height: 50px; width: auto; border-radius: 10px; }
+    #spinBtn img { height: 60px; }
+    #spinBtn:hover:not(:disabled) { transform: scale(1.06); filter: brightness(1.1); }
+    #spinBtn:active:not(:disabled) { transform: scale(0.98); }
+    #spinBtn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .betBtn:hover { transform: scale(1.08); }
+    .betBtn:active { transform: scale(0.95); }
+    #loading { position: fixed; inset: 0; background: rgba(0,0,0,0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #8bc34a; font-size: 24px; z-index: 100; }
+    #loading.hidden { display: none; }
+    #winPopup {
+      position: fixed; inset: 0; z-index: 200; display: none; align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); cursor: pointer;
+    }
+    #winPopup.visible { display: flex; animation: popupFadeIn 0.3s ease-out; }
+    @keyframes popupFadeIn { from { opacity: 0; } to { opacity: 1; } }
+    #winPopup .popup-card {
+      position: relative; padding: 48px 64px; border-radius: 24px; text-align: center; cursor: default;
+      background: linear-gradient(145deg, #0d2818 0%, #1a3d24 50%, #0f351c 100%);
+      border: 4px solid transparent;
+      background-clip: padding-box;
+      box-shadow: 0 0 0 4px rgba(201,162,39,0.6), 0 0 60px rgba(255,215,0,0.4), inset 0 0 40px rgba(0,0,0,0.4);
+      animation: popupScaleIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    #winPopup .popup-card::before {
+      content: ''; position: absolute; inset: -4px; border-radius: 28px; z-index: -1;
+      background: linear-gradient(135deg, #ffd700, #ffec8b, #c9a227, #ffd700);
+      background-size: 300% 300%; animation: borderShimmer 2s ease infinite;
+    }
+    @keyframes popupScaleIn { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    @keyframes borderShimmer { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+    #winPopup .popup-title {
+      font-size: 48px; font-weight: 900; letter-spacing: 4px; margin-bottom: 16px;
+      background: linear-gradient(180deg, #ffd700 0%, #ffec8b 40%, #c9a227 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      text-shadow: 0 0 30px rgba(255,215,0,0.5);
+      animation: titlePulse 0.8s ease-in-out infinite alternate;
+    }
+    @keyframes titlePulse { from { transform: scale(1); filter: brightness(1); } to { transform: scale(1.02); filter: brightness(1.15); } }
+    #winPopup .popup-amount {
+      font-size: 64px; font-weight: 900; color: #7dd99b; text-shadow: 0 0 20px rgba(125,217,155,0.8);
+      letter-spacing: 2px; animation: amountGlow 1s ease-in-out infinite alternate;
+    }
+    @keyframes amountGlow { from { text-shadow: 0 0 20px rgba(125,217,155,0.8); } to { text-shadow: 0 0 35px rgba(125,217,155,1); } }
+    #winPopup .popup-sub { font-size: 14px; color: rgba(255,255,255,0.6); margin-top: 12px; }
+    #winPopupConfetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+    .confetti { position: absolute; width: 10px; height: 10px; pointer-events: none; border-radius: 2px; }
+    .confetti.gold { background: linear-gradient(135deg, #ffd700, #ffec8b); }
+    .confetti.green { background: linear-gradient(135deg, #7dd99b, #5dd3ff); }
+    .confetti.yellow { background: linear-gradient(135deg, #ffdf5f, #ffd700); }
+    @keyframes confettiFall {
+      to { top: 100vh; transform: rotate(720deg); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loading">Loading assets...<br><span id="loadStatus">0%</span></div>
+  <div id="winPopup" onclick="dismissWinPopup()">
+    <div id="winPopupConfetti"></div>
+    <div class="popup-card">
+      <div class="popup-title">YOU WIN!</div>
+      <div class="popup-amount" id="winPopupAmount">$0</div>
+      <div class="popup-sub">Click anywhere to continue</div>
+    </div>
+  </div>
+  <div id="game" style="visibility:hidden">
+    <canvas id="canvas" width="1000" height="700"></canvas>
+    <div id="ui">
+      <div class="ui-item"><img class="ui-icon" src="Assets/Game UI/Balance.png" alt="Balance"><span id="balanceVal" class="ui-value">$10,000</span></div>
+      <div class="ui-item"><img class="ui-icon" src="Assets/Game UI/Bet.png" alt="Bet"><span id="betVal" class="ui-value">$100</span></div>
+      <div class="ui-item"><img class="ui-icon" src="Assets/Game UI/Win.png" alt="Win"><span id="winVal" class="ui-value">$0</span></div>
+      <button class="betBtn" id="betDown" title="Decrease bet"><img src="Assets/Game UI/Minus.png" alt="−"></button>
+      <button class="betBtn" id="betUp" title="Increase bet"><img src="Assets/Game UI/Plus.png" alt="+"></button>
+      <button id="spinBtn" title="Spin"><img src="Assets/Game UI/Spin.png" alt="SPIN"></button>
+    </div>
+  </div>
+
+  <script>
+    const ASSETS = 'Assets/Animations';
+    const SYMBOLS_PATH = 'Assets/symbols';
+    const SYMBOL_FILES = ['10','J','Q','K','A','HP1','HP2','RG_HP3','HP4','Scatter Regular','LG_Wild'];
+    const BET_OPTIONS = [1,2,5,10,20,50,100];
+    const PAYTABLE = [[2,5,20],[2,5,25],[3,8,30],[3,10,40],[5,15,50],[8,25,80],[10,30,100],[15,50,150],[20,75,250],[0,0,0],[0,0,0]];
+    const SCATTER = [0,0,5,20,100];
+    const LOW = [0,1,2,3,4], HIGH = [5,6,7,8], SPECIAL = [9,10];
+    const STRIPS = [
+      [...LOW,...LOW,...LOW,...LOW,...LOW,...LOW,...LOW,2,3,4,...HIGH,...SPECIAL],
+      [...LOW,...LOW,...LOW,...LOW,...LOW,...LOW,1,2,3,4,...HIGH,...SPECIAL],
+      [...LOW,...LOW,...LOW,...LOW,...LOW,0,1,2,3,4,...HIGH,...SPECIAL],
+      [...LOW,...LOW,...LOW,...LOW,...LOW,1,2,3,4,...HIGH,...SPECIAL],
+      [...LOW,...LOW,...LOW,...LOW,...LOW,...LOW,2,3,4,...HIGH,...SPECIAL],
+    ];
+    const PAYLINES = [[1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2],[1,0,0,0,1],[1,2,2,2,1],[0,1,0,1,0],[2,1,2,1,2],[1,0,1,0,1],[1,2,1,2,1],[0,0,1,0,0],[2,2,1,2,2],[0,1,1,1,0],[2,1,1,1,2],[1,1,0,1,1],[1,1,2,1,1],[0,2,0,2,0],[2,0,2,0,2],[1,0,2,0,1]];
+
+    const COLORS = ['#1976d2','#388e3c','#f57c00','#c62828','#7b1fa2','#d32f2f','#00838f','#1565c0','#e65100','#ffc107','#ab47bc'];
+    const LABELS = ['10','J','Q','K','A','HP1','HP2','HP3','HP4','SC','WILD'];
+
+    let balance = 10000, betIdx = 2, totalBet = 100, winAmount = 0, spinning = false;
+    let reels = [], symbolImgs = [], symbolRects = [], bgImg = null, bgRect = null, paylineImg = null, paylineRect = null, reelFrameImg = null;
+    let reelOffsets = null;
+    const particles = [];
+    const PARTICLE_COUNT = 18;
+    const fireflies = [];
+    const FIREFLY_COUNT = 12;
+    let bgTime = 0;
+    let canvas, ctx, cw = 1000, ch = 700;
+    const SYMBOL_SIZE = 119;
+    const REEL_X = 182, REEL_Y = 160;
+
+    function parseAtlas(text) {
+      const regions = {};
+      const lines = text.split('\n');
+      let imgName = '';
+      const skip = s => /^(bounds|size|filter|pma|rotate):/.test(s) || !s;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (line.endsWith('.png')) imgName = line;
+        else if (line.startsWith('bounds:')) {
+          let j = i - 1;
+          while (j >= 0 && skip(lines[j].trim())) j--;
+          const name = j >= 0 ? lines[j].trim() : '';
+          if (name) {
+            const m = line.match(/bounds:([\d.]+),([\d.]+),([\d.]+),([\d.]+)/);
+            if (m) {
+              const rot = lines[i+1]?.trim() === 'rotate:90';
+              regions[name] = { x: +m[1], y: +m[2], w: +m[3], h: +m[4], rotate: rot };
+            }
+          }
+        }
+      }
+      return { imgName, regions };
+    }
+
+    function loadImage(path) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Failed: ' + path));
+        img.src = path;
+      });
+    }
+
+    async function loadAssets() {
+      const UI_ASSETS = ['Balance','Bet','Win','Minus','Plus','Spin'].map(n => `Assets/Game UI/${n}.png`);
+      const total = SYMBOL_FILES.length + 4 + UI_ASSETS.length;
+      let done = 0;
+      const report = () => { document.getElementById('loadStatus').textContent = Math.round(100*done/total) + '%'; };
+
+      for (let i = 0; i < SYMBOL_FILES.length; i++) {
+        try {
+          const img = await loadImage(`${SYMBOLS_PATH}/symbol${i}.png`);
+          symbolImgs[i] = img;
+          symbolRects[i] = { x:0, y:0, w:img.width, h:img.height, rotate:false };
+        } catch (e) {
+          symbolImgs[i] = null;
+          symbolRects[i] = null;
+        }
+        done++; report();
+      }
+
+      try {
+        const atlasRes = await fetch(`${ASSETS}/background/BaseGame_BG.atlas`);
+        const atlasText = await atlasRes.text();
+        const { imgName, regions } = parseAtlas(atlasText);
+        bgRect = regions['b_bgg'] || regions['gg'] || { x:0, y:0, w:4096, h:4096 };
+        bgImg = await loadImage(`${ASSETS}/background/${imgName}`);
+      } catch (e) { bgImg = null; }
+      done++; report();
+
+      try {
+        reelFrameImg = await loadImage('Assets/reelFrame.png');
+      } catch (e) { reelFrameImg = null; }
+      done++; report();
+
+      try {
+        const atlasRes = await fetch(`${ASSETS}/payline/paylines.atlas`);
+        const atlasText = await atlasRes.text();
+        const { imgName, regions } = parseAtlas(atlasText);
+        paylineRect = regions['payline'] || regions['payline_02'];
+        paylineImg = await loadImage(`${ASSETS}/payline/${imgName}`);
+      } catch (e) { paylineImg = null; }
+      done++; report();
+
+      try {
+        const atlasRes = await fetch(`${ASSETS}/popup/Popups.atlas`);
+        await atlasRes.text();
+        const popupImg = await loadImage(`${ASSETS}/popup/Popups.png`);
+        if (popupImg) paylineImg = paylineImg || popupImg;
+      } catch (e) {}
+      done++; report();
+
+      for (const path of UI_ASSETS) {
+        try { await loadImage(path); } catch (e) {}
+        done++; report();
+      }
+
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('game').style.visibility = 'visible';
+    }
+
+    function drawSymbol(idx, x, y, size, highlight) {
+      if (symbolImgs[idx] && symbolRects[idx]) {
+        const r = symbolRects[idx];
+        ctx.save();
+        ctx.translate(x + size/2, y + size/2);
+        if (r.rotate) ctx.rotate(-Math.PI/2);
+        ctx.translate(-size/2, -size/2);
+        ctx.drawImage(symbolImgs[idx], r.x, r.y, r.w, r.h, 0, 0, size, size);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = COLORS[idx];
+        ctx.fillRect(x, y, size, size);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x+1, y+1, size-2, size-2);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold ' + (size/4) + 'px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(LABELS[idx], x + size/2, y + size/2);
+      }
+      if (highlight) {
+        ctx.strokeStyle = '#ffd700';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(x+2, y+2, size-4, size-4);
+      }
+    }
+
+    function initParticles() {
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        particles.push({
+          x: Math.random() * cw, y: Math.random() * ch, r: 1.5 + Math.random() * 2,
+          vx: (Math.random() - 0.5) * 0.4, vy: -0.3 - Math.random() * 0.5,
+          phase: Math.random() * Math.PI * 2, hue: 80 + Math.random() * 60
+        });
+      }
+    }
+
+    function initFireflies() {
+      for (let i = 0; i < FIREFLY_COUNT; i++) {
+        fireflies.push({
+          x: Math.random() * cw, y: Math.random() * ch,
+          vx: 0.15 + Math.random() * 0.2, vy: -0.2 - Math.random() * 0.3,
+          phase: Math.random() * Math.PI * 2, drift: Math.random() * Math.PI * 2,
+          hue: 52 + Math.random() * 28, flareR: 28 + Math.random() * 20
+        });
+      }
+    }
+
+    function render() {
+      bgTime += 0.016;
+      ctx.fillStyle = '#1a5c2e';
+      ctx.fillRect(0, 0, cw, ch);
+
+      if (bgImg && bgRect) {
+        const pulse = 0.98 + 0.04 * Math.sin(bgTime * 0.08);
+        const bgScale = 1.15;
+        const dw = cw * bgScale, dh = ch * bgScale;
+        const dx = (cw - dw) / 2, dy = (ch - dh) / 2;
+        ctx.save();
+        ctx.translate(cw/2, ch/2);
+        ctx.scale(pulse, pulse);
+        ctx.translate(-cw/2, -ch/2);
+        ctx.drawImage(bgImg, bgRect.x, bgRect.y, bgRect.w, bgRect.h, dx, dy, dw, dh);
+        ctx.restore();
+      }
+
+      if (particles.length > 0) {
+        ctx.save();
+        for (const p of particles) {
+          p.x += p.vx; p.y += p.vy;
+          if (p.x < -10) p.x = cw + 10; if (p.x > cw + 10) p.x = -10;
+          if (p.y < -10) p.y = ch + 10; if (p.y > ch + 10) p.y = -10;
+          const flicker = 0.4 + 0.6 * Math.sin(bgTime * 3 + p.phase);
+          ctx.fillStyle = `hsla(${p.hue}, 60%, 80%, ${0.15 * flicker})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (fireflies.length > 0) {
+        ctx.save();
+        for (const f of fireflies) {
+          f.drift += 0.03;
+          const wobble = Math.sin(bgTime * 1.2 + f.phase) * 0.4;
+          f.x += f.vx * (0.7 + 0.3 * Math.sin(f.drift));
+          f.y += f.vy + wobble;
+          if (f.x < -30) f.x = cw + 30; if (f.x > cw + 30) f.x = -30;
+          if (f.y < -30) f.y = ch + 30; if (f.y > ch + 30) f.y = -30;
+          const flare = 0.55 + 0.45 * Math.sin(bgTime * 2.5 + f.phase);
+          const grd = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.flareR);
+          grd.addColorStop(0, `hsla(${f.hue}, 80%, 95%, ${0.75 * flare})`);
+          grd.addColorStop(0.35, `hsla(${f.hue}, 70%, 85%, ${0.35 * flare})`);
+          grd.addColorStop(1, 'hsla(55, 50%, 70%, 0)');
+          ctx.fillStyle = grd;
+          ctx.fillRect(f.x - f.flareR, f.y - f.flareR, f.flareR * 2, f.flareR * 2);
+        }
+        ctx.restore();
+      }
+
+      const vignette = 0.08 + 0.03 * Math.sin(bgTime * 0.7);
+      const grd = ctx.createRadialGradient(cw/2, ch/2, cw*0.2, cw/2, ch/2, cw*0.8);
+      grd.addColorStop(0, 'transparent');
+      grd.addColorStop(1, `rgba(0,0,0,${vignette})`);
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, cw, ch);
+
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.fillRect(REEL_X - 20, REEL_Y - 20, 5 * (SYMBOL_SIZE + 8) + 40, 3 * (SYMBOL_SIZE + 8) + 40);
+      if (reelFrameImg) {
+        const pad = 132;
+        const fw = 5 * (SYMBOL_SIZE + 8) + pad * 2;
+        const fh = 3 * (SYMBOL_SIZE + 8) + pad * 2;
+        ctx.drawImage(reelFrameImg, REEL_X - pad, REEL_Y - pad, fw, fh);
+      } else {
+        ctx.strokeStyle = '#c9a227';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(REEL_X - 20, REEL_Y - 20, 5 * (SYMBOL_SIZE + 8) + 40, 3 * (SYMBOL_SIZE + 8) + 40);
+      }
+
+      if (paylineImg && paylineRect) {
+        ctx.globalAlpha = 0.3;
+        ctx.drawImage(paylineImg, paylineRect.x, paylineRect.y, paylineRect.w, paylineRect.h, REEL_X - 14, REEL_Y + 3*SYMBOL_SIZE/2 - 26, 5 * (SYMBOL_SIZE + 8) + 26, 53);
+        ctx.globalAlpha = 1;
+      }
+
+      const winSet = new Set(winPositions.map(p => p.reel + '-' + p.row));
+      const cellH = SYMBOL_SIZE + 8;
+
+      if (winPositions.length > 0 && winAnimStartTime > 0) {
+        const winT = (Date.now() - winAnimStartTime) / 1000;
+        const pulse = 0.6 + 0.4 * Math.sin(winT * 12);
+        const seen = new Set();
+        ctx.save();
+        for (const pos of winPositions) {
+          const k = pos.reel + '-' + pos.row;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          const x = REEL_X + pos.reel * cellH;
+          const y = REEL_Y + pos.row * cellH;
+          const cx = x + SYMBOL_SIZE / 2;
+          const cy = y + SYMBOL_SIZE / 2;
+          const r = SYMBOL_SIZE * 0.6;
+          const grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+          grd.addColorStop(0, `rgba(255,215,0,${0.5 * pulse})`);
+          grd.addColorStop(0.5, `rgba(255,236,139,${0.25 * pulse})`);
+          grd.addColorStop(1, 'rgba(255,215,0,0)');
+          ctx.fillStyle = grd;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      for (let r = 0; r < 5; r++) {
+        const strip = STRIPS[r];
+        const len = strip.length;
+        const offset = reelOffsets ? reelOffsets[r] : 0;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(REEL_X + r * cellH - 4, REEL_Y - 4, cellH + 8, 3 * cellH + 8);
+        ctx.clip();
+        if (reelOffsets) {
+          for (let row = -1; row <= 4; row++) {
+            const symIdx = strip[Math.floor(offset + row + len * 5) % len];
+            const y = REEL_Y + row * cellH - (offset % 1) * cellH;
+            drawSymbol(symIdx, REEL_X + r * cellH, y, SYMBOL_SIZE, false);
+          }
+        } else {
+          for (let row = 0; row < 3; row++) {
+            const x = REEL_X + r * cellH;
+            const y = REEL_Y + row * cellH;
+            drawSymbol(reels[r][row], x, y, SYMBOL_SIZE, winSet.has(r + '-' + row) && winAnimStartTime === 0);
+          }
+        }
+        ctx.restore();
+      }
+
+      if (winPositions.length > 0 && winAnimStartTime > 0) {
+        const winT = (Date.now() - winAnimStartTime) / 1000;
+        const borderPulse = 0.8 + 0.6 * Math.sin(winT * 8);
+        const seen = new Set();
+        ctx.save();
+        for (const pos of winPositions) {
+          const k = pos.reel + '-' + pos.row;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          const x = REEL_X + pos.reel * cellH;
+          const y = REEL_Y + pos.row * cellH;
+          ctx.strokeStyle = `rgba(255,215,0,${0.95})`;
+          ctx.lineWidth = 5 * borderPulse;
+          ctx.strokeRect(x + 2, y + 2, SYMBOL_SIZE + 4, SYMBOL_SIZE + 4);
+        }
+        ctx.restore();
+      }
+
+      if (winParticles.length > 0) {
+        const now = Date.now();
+        ctx.save();
+        for (let i = winParticles.length - 1; i >= 0; i--) {
+          const p = winParticles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life -= 0.014;
+          if (p.life <= 0) {
+            winParticles.splice(i, 1);
+            continue;
+          }
+          const alpha = p.life * 0.9;
+          const r = p.r * p.life;
+          const grd = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2);
+          grd.addColorStop(0, `rgba(255,255,220,${alpha})`);
+          grd.addColorStop(0.5, `rgba(255,220,100,${alpha * 0.5})`);
+          grd.addColorStop(1, 'rgba(255,200,50,0)');
+          ctx.fillStyle = grd;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r * 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+    }
+
+    let winPositions = [];
+    let winParticles = [];
+    let winAnimStartTime = 0;
+
+    function spinReels() {
+      const results = [];
+      const starts = [];
+      for (let r = 0; r < 5; r++) {
+        const strip = STRIPS[r];
+        const start = Math.floor(Math.random() * strip.length);
+        starts.push(start);
+        results.push([strip[start % strip.length], strip[(start+1) % strip.length], strip[(start+2) % strip.length]]);
+      }
+      return { reels: results, starts };
+    }
+
+    function evalWins(r) {
+      let total = 0;
+      const m = r.map(reel => reel.map(s => s));
+      let sc = 0;
+      for (let i=0;i<5;i++) for (let j=0;j<3;j++) if(m[i][j]===9) sc++;
+      if(sc>=3) total += totalBet * SCATTER[sc];
+      for (let l=0;l<20;l++) {
+        const line = PAYLINES[l];
+        let sym = null, cnt = 0;
+        for (let i=0;i<5;i++) {
+          const s = m[i][line[i]];
+          if(s===10) cnt++;
+          else if(sym===null) { sym=s; cnt=1; if(s===9) break; }
+          else if(s===sym||s===10) cnt++;
+          else break;
+        }
+        if(cnt>=3 && sym!==null && sym!==9) total += BET_OPTIONS[betIdx] * (PAYTABLE[sym][cnt-3]||0);
+      }
+      return total;
+    }
+
+    function spawnWinParticles(positions) {
+      const seen = new Set();
+      const unique = positions.filter(p => {
+        const k = p.reel + '-' + p.row;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      const cellH = SYMBOL_SIZE + 8;
+      const pad = 2, rw = SYMBOL_SIZE - 4, rh = SYMBOL_SIZE - 4;
+      for (const pos of unique) {
+        const rx = REEL_X + pos.reel * cellH + pad;
+        const ry = REEL_Y + pos.row * cellH + pad;
+        const cx = rx + rw / 2, cy = ry + rh / 2;
+        for (let i = 0; i < 12; i++) {
+          const side = Math.floor(Math.random() * 4);
+          let x, y;
+          if (side === 0) { x = rx + Math.random() * rw; y = ry; }
+          else if (side === 1) { x = rx + rw; y = ry + Math.random() * rh; }
+          else if (side === 2) { x = rx + Math.random() * rw; y = ry + rh; }
+          else { x = rx; y = ry + Math.random() * rh; }
+          const dx = x - cx, dy = y - cy;
+          const len = Math.sqrt(dx * dx + dy * dy) || 1;
+          const speed = 2.5 + Math.random() * 3;
+          winParticles.push({
+            x, y,
+            vx: (dx / len) * speed + (Math.random() - 0.5) * 1.5,
+            vy: (dy / len) * speed + (Math.random() - 0.5) * 1.5,
+            r: 4 + Math.random() * 6,
+            life: 1
+          });
+        }
+      }
+    }
+
+    function getWinPositions(r) {
+      const pos = [];
+      for (let l=0;l<20;l++) {
+        const line = PAYLINES[l];
+        let sym = null, cnt = 0;
+        const m = r.map(reel => reel.map(s => s));
+        for (let i=0;i<5;i++) {
+          const s = m[i][line[i]];
+          if(s===10) cnt++;
+          else if(sym===null) { sym=s; cnt=1; if(s===9) break; }
+          else if(s===sym||s===10) cnt++;
+          else break;
+        }
+        if(cnt>=3 && sym!==null && sym!==9 && (PAYTABLE[sym][cnt-3]||0)>0)
+          for (let i=0;i<5;i++) pos.push({reel:i, row:line[i]});
+      }
+      let sc = 0;
+      for (let i=0;i<5;i++) for (let j=0;j<3;j++) if(r[i][j]===9) sc++;
+      if(sc>=3) for (let i=0;i<5;i++) for (let j=0;j<3;j++) if(r[i][j]===9) pos.push({reel:i, row:j});
+      return pos;
+    }
+
+    function updateUI() {
+      document.getElementById('balanceVal').textContent = '$' + balance.toLocaleString();
+      document.getElementById('betVal').textContent = '$' + totalBet;
+      document.getElementById('winVal').textContent = '$' + winAmount.toLocaleString();
+      document.getElementById('spinBtn').disabled = spinning || balance < totalBet;
+    }
+
+    let winPopupTimeout = null;
+    function showWinPopup(totalWin) {
+      const el = document.getElementById('winPopup');
+      document.getElementById('winPopupAmount').textContent = '$' + totalWin.toLocaleString();
+      const confetti = document.getElementById('winPopupConfetti');
+      confetti.innerHTML = '';
+      for (let i = 0; i < 40; i++) {
+        const c = document.createElement('div');
+        c.className = 'confetti ' + ['gold','green','yellow'][i % 3];
+        c.style.left = Math.random() * 100 + '%';
+        c.style.top = '-20px';
+        c.style.animation = `confettiFall ${1.5 + Math.random() * 1}s linear forwards`;
+        c.style.animationDelay = Math.random() * 0.5 + 's';
+        c.style.transform = `rotate(${Math.random() * 360}deg)`;
+        confetti.appendChild(c);
+        setTimeout(() => c.remove(), 2500);
+      }
+      el.classList.add('visible');
+      if (winPopupTimeout) clearTimeout(winPopupTimeout);
+      winPopupTimeout = setTimeout(dismissWinPopup, 3000);
+    }
+    function dismissWinPopup() {
+      document.getElementById('winPopup').classList.remove('visible');
+      if (winPopupTimeout) { clearTimeout(winPopupTimeout); winPopupTimeout = null; }
+    }
+
+    function spin() {
+      if (spinning || balance < totalBet) return;
+      spinning = true;
+      balance -= totalBet;
+      winAmount = 0;
+      winPositions = [];
+      updateUI();
+
+      const { reels: final, starts: reelStartIdx } = spinReels();
+      const spins = 6;
+      const targets = STRIPS.map((strip, r) => reelStartIdx[r] + spins * strip.length);
+      const startTime = Date.now();
+      const baseDur = 2400;
+      const stopStagger = 120;
+
+      function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+      function tick() {
+        const elapsed = Date.now() - startTime;
+        reelOffsets = [0,0,0,0,0];
+        let allDone = true;
+        for (let i = 0; i < 5; i++) {
+          const stopTime = baseDur + i * stopStagger;
+          const reelElapsed = Math.min(elapsed, stopTime);
+          const prog = Math.min(1, reelElapsed / stopTime);
+          const eased = easeOutCubic(prog);
+          reelOffsets[i] = eased * targets[i];
+          if (prog < 1) allDone = false;
+        }
+        render();
+        if (!allDone) {
+          requestAnimationFrame(tick);
+        } else {
+          reelOffsets = null;
+          reels = final;
+          const totalWin = evalWins(reels);
+          balance += totalWin;
+          winAmount = totalWin;
+          winPositions = getWinPositions(reels);
+          spawnWinParticles(winPositions);
+          spinning = false;
+          updateUI();
+          if (totalWin > 0) {
+            winAnimStartTime = Date.now();
+            setTimeout(() => showWinPopup(totalWin), 2000);
+          }
+          setTimeout(() => { winPositions = []; winParticles = []; winAnimStartTime = 0; render(); }, 5000);
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function init() {
+      canvas = document.getElementById('canvas');
+      ctx = canvas.getContext('2d');
+      reels = spinReels().reels;
+
+      document.getElementById('betDown').onclick = function() {
+        if (spinning) return;
+        betIdx = Math.max(0, betIdx - 1);
+        totalBet = BET_OPTIONS[betIdx] * 20;
+        updateUI();
+      };
+      document.getElementById('betUp').onclick = function() {
+        if (spinning) return;
+        betIdx = Math.min(BET_OPTIONS.length - 1, betIdx + 1);
+        totalBet = BET_OPTIONS[betIdx] * 20;
+        updateUI();
+      };
+      document.getElementById('spinBtn').onclick = spin;
+
+      canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const x = (e.clientX - rect.left) * scaleX;
+        const y = (e.clientY - rect.top) * scaleX * (canvas.height / canvas.width) / (rect.height / rect.width);
+        if (x >= REEL_X && x <= REEL_X + 5*(SYMBOL_SIZE+8) && y >= REEL_Y && y <= REEL_Y + 3*(SYMBOL_SIZE+8)) spin();
+      });
+
+      initParticles();
+      initFireflies();
+      loadAssets().then(() => {
+        updateUI();
+        render();
+        setInterval(render, 1000/60);
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>

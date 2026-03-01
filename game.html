@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SlotAny Casino</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0d2818; font-family: Arial, sans-serif; min-height: 100vh; display: flex; justify-content: center; align-items: center; }
+    #game { background: linear-gradient(#1a5c2e, #0d2818); border-radius: 20px; padding: 20px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); max-width: 1000px; }
+    #reels { display: flex; gap: 8px; justify-content: center; padding: 20px; background: rgba(0,0,0,0.3); border-radius: 12px; border: 3px solid #c9a227; margin: 16px 0; }
+    .reel { display: flex; flex-direction: column; gap: 8px; }
+    .symbol { width: 90px; height: 90px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; color: white; text-shadow: 1px 1px 2px #000; transition: box-shadow 0.2s; }
+    .symbol.win { box-shadow: 0 0 0 4px #ffd700; }
+    #ui { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 16px; background: rgba(0,0,0,0.5); border-radius: 12px; }
+    #ui span { color: #fff; font-size: 18px; font-weight: bold; }
+    #balance { color: #4fc3f7; }
+    #bet { color: #ffd54f; }
+    #win { color: #81c784; font-size: 22px; }
+    button { padding: 12px 28px; font-size: 18px; font-weight: bold; border: none; border-radius: 10px; cursor: pointer; }
+    #spinBtn { background: #2e7d32; color: white; }
+    #spinBtn:hover:not(:disabled) { background: #388e3c; }
+    #spinBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .betBtn { width: 40px; height: 40px; padding: 0; font-size: 24px; background: #455a64; color: white; }
+    .betBtn:hover { background: #546e7a; }
+    #lines { color: #aaa; font-size: 14px; text-align: center; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div id="game">
+    <div id="reels"></div>
+    <div id="lines">20 PAYLINES</div>
+    <div id="ui">
+      <span id="balance">BALANCE: $10,000</span>
+      <span id="bet">BET: $100</span>
+      <span id="win">WIN: $0</span>
+      <button class="betBtn" id="betDown">−</button>
+      <button class="betBtn" id="betUp">+</button>
+      <button id="spinBtn">SPIN</button>
+    </div>
+  </div>
+
+  <script>
+    const COLORS = ['#1976d2','#388e3c','#f57c00','#c62828','#7b1fa2','#d32f2f','#00838f','#1565c0','#e65100','#ffc107','#ab47bc'];
+    const LABELS = ['10','J','Q','K','A','HP1','HP2','HP3','HP4','SC','WILD'];
+    const BET_OPTIONS = [1,2,5,10,20,50,100];
+    const PAYTABLE = [[2,5,20],[2,5,25],[3,8,30],[3,10,40],[5,15,50],[8,25,80],[10,30,100],[15,50,150],[20,75,250],[0,0,0],[0,0,0]];
+    const SCATTER = [0,0,5,20,100];
+    const LOW = [0,1,2,3,4], HIGH = [5,6,7,8], SPECIAL = [9,10];
+    const STRIPS = [
+      [...LOW,...LOW,...LOW,...LOW,...LOW,...LOW,...LOW,2,3,4,...HIGH,...SPECIAL],
+      [...LOW,...LOW,...LOW,...LOW,...LOW,...LOW,1,2,3,4,...HIGH,...SPECIAL],
+      [...LOW,...LOW,...LOW,...LOW,...LOW,0,1,2,3,4,...HIGH,...SPECIAL],
+      [...LOW,...LOW,...LOW,...LOW,...LOW,1,2,3,4,...HIGH,...SPECIAL],
+      [...LOW,...LOW,...LOW,...LOW,...LOW,...LOW,2,3,4,...HIGH,...SPECIAL],
+    ];
+    const PAYLINES = [[1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2],[1,0,0,0,1],[1,2,2,2,1],[0,1,0,1,0],[2,1,2,1,2],[1,0,1,0,1],[1,2,1,2,1],[0,0,1,0,0],[2,2,1,2,2],[0,1,1,1,0],[2,1,1,1,2],[1,1,0,1,1],[1,1,2,1,1],[0,2,0,2,0],[2,0,2,0,2],[1,0,2,0,1]];
+
+    let balance = 10000, betIdx = 2, totalBet = 100, winAmount = 0, spinning = false;
+    let reels = [];
+    const reelEls = [[],[],[],[],[]];
+
+    function spinReels() {
+      return STRIPS.map((s,i) => [...Array(3)].map(() => s[Math.floor(Math.random()*s.length)]));
+    }
+
+    function evalWins(r) {
+      let total = 0;
+      const m = r.map(reel => reel.map(s => s));
+      let sc = 0;
+      for (let i=0;i<5;i++) for (let j=0;j<3;j++) if(m[i][j]===9) sc++;
+      if(sc>=3) total += totalBet * SCATTER[sc];
+      for (let l=0;l<20;l++) {
+        const line = PAYLINES[l];
+        let sym = null, cnt = 0;
+        for (let i=0;i<5;i++) {
+          const s = m[i][line[i]];
+          if(s===10) cnt++;
+          else if(sym===null) { sym=s; cnt=1; if(s===9) break; }
+          else if(s===sym||s===10) cnt++;
+          else break;
+        }
+        if(cnt>=3 && sym!==null && sym!==9) total += BET_OPTIONS[betIdx] * (PAYTABLE[sym][cnt-3]||0);
+      }
+      return total;
+    }
+
+    function drawSymbol(el, idx) {
+      el.style.background = COLORS[idx];
+      el.textContent = LABELS[idx];
+      el.className = 'symbol' + (el.dataset.win === '1' ? ' win' : '');
+    }
+
+    function renderReels(r, wins) {
+      const positions = new Set();
+      wins.forEach(w => { if(w.positions) w.positions.forEach(p => positions.add(`${p.reel}-${p.row}`)); });
+      for (let i=0;i<5;i++) for (let j=0;j<3;j++) {
+        reelEls[i][j].dataset.win = positions.has(`${i}-${j}`) ? '1' : '0';
+        drawSymbol(reelEls[i][j], r[i][j]);
+      }
+    }
+
+    function updateUI() {
+      document.getElementById('balance').textContent = 'BALANCE: $' + balance.toLocaleString();
+      document.getElementById('bet').textContent = 'BET: $' + totalBet;
+      document.getElementById('win').textContent = 'WIN: $' + winAmount.toLocaleString();
+      document.getElementById('spinBtn').disabled = spinning || balance < totalBet;
+    }
+
+    function initReels() {
+      const container = document.getElementById('reels');
+      container.innerHTML = '';
+      for (let i=0;i<5;i++) {
+        const reel = document.createElement('div');
+        reel.className = 'reel';
+        for (let j=0;j<3;j++) {
+          const sym = document.createElement('div');
+          sym.className = 'symbol';
+          reel.appendChild(sym);
+          reelEls[i][j] = sym;
+        }
+        container.appendChild(reel);
+      }
+      reels = spinReels();
+      renderReels(reels, []);
+    }
+
+    function spin() {
+      if (spinning || balance < totalBet) return;
+      spinning = true;
+      balance -= totalBet;
+      winAmount = 0;
+      updateUI();
+
+      const final = spinReels();
+      const start = Date.now();
+      const dur = 2200;
+
+      function tick() {
+        const elapsed = Date.now() - start;
+        for (let i=0;i<5;i++) {
+          const reelStart = i * 200;
+          if (elapsed < reelStart) continue;
+          const prog = Math.min(1, (elapsed - reelStart) / (dur - i * 200));
+          for (let j=0;j<3;j++) {
+            drawSymbol(reelEls[i][j], prog < 1 ? Math.floor(Math.random()*11) : final[i][j]);
+          }
+        }
+        if (elapsed < dur) requestAnimationFrame(tick);
+        else {
+          reels = final;
+          const totalWin = evalWins(reels);
+          balance += totalWin;
+          winAmount = totalWin;
+          spinning = false;
+          const winPositions = [];
+          for (let l=0;l<20;l++) {
+            const line = PAYLINES[l];
+            let sym = null, cnt = 0;
+            const m = reels.map(reel => reel.map(s => s));
+            for (let i=0;i<5;i++) {
+              const s = m[i][line[i]];
+              if(s===10) cnt++;
+              else if(sym===null) { sym=s; cnt=1; if(s===9) break; }
+              else if(s===sym||s===10) cnt++;
+              else break;
+            }
+            if(cnt>=3 && sym!==null && sym!==9 && (PAYTABLE[sym][cnt-3]||0)>0)
+              for (let i=0;i<5;i++) winPositions.push({reel:i, row:line[i]});
+          }
+          let sc = 0;
+          for (let i=0;i<5;i++) for (let j=0;j<3;j++) if(reels[i][j]===9) sc++;
+          if(sc>=3) for (let i=0;i<5;i++) for (let j=0;j<3;j++) if(reels[i][j]===9) winPositions.push({reel:i, row:j});
+          renderReels(reels, [{positions:winPositions}]);
+          setTimeout(() => { renderReels(reels, []); }, 1500);
+          updateUI();
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    document.getElementById('betDown').onclick = () => {
+      if (spinning) return;
+      betIdx = Math.max(0, betIdx - 1);
+      totalBet = BET_OPTIONS[betIdx] * 20;
+      updateUI();
+    };
+    document.getElementById('betUp').onclick = () => {
+      if (spinning) return;
+      betIdx = Math.min(BET_OPTIONS.length - 1, betIdx + 1);
+      totalBet = BET_OPTIONS[betIdx] * 20;
+      updateUI();
+    };
+    document.getElementById('spinBtn').onclick = spin;
+
+    initReels();
+    updateUI();
+  </script>
+</body>
+</html>
